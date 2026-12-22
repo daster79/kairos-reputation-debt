@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kairos Rails Contributors
+
+name: Publish npm Package (kairos-reputation-debt)
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-npm:
+    name: Typecheck, Test & Publish kairos-reputation-debt to npm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Run unit & conformance tests
+        run: |
+          npm test
+          npm run conformance >/dev/null
+
+      - name: Verify packed root npm tarball + strict TypeScript declarations
+        run: |
+          set -euo pipefail
+          STAGE="$(mktemp -d)"
+          trap 'rm -rf "$STAGE"' EXIT
+          npm pack --pack-destination "$STAGE"
+          cd "$STAGE"
+          npm init -y >/dev/null
+          npm pkg set type=module
+          npm install --no-audit --no-fund ./kairos-reputation-debt-*.tgz typescript @types/node
+          cat <<'EOF' > check.ts
+          import {
+            createDefaultReputationDebtLedger,
+            computeAuditRateBps,
+            isE1DispatchEligible,
+            type ReputationDebtLedger,
+            type JobResolution,
+          } from "kairos-reputation-debt";
+          const ledger: ReputationDebtLedger = createDefaultReputationDebtLedger();
+          const res: JobResolution = ledger.resolveAuditedJob("job-pub-1", "peer-gamma-03", true, 20);
+          const peer = ledger.getPeer("peer-gamma-03")!;
+          if (res.debtAdded !== 100 || computeAuditRateBps(peer) !== 10_000 || isE1DispatchEligible(peer)) {
+            throw new Error("mismatch");
+          }
+          EOF
+          npx tsc --strict --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --types node check.ts
+          node check.ts
+
+      - name: Publish to npmjs.org
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public

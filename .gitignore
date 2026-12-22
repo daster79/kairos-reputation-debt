@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+*.tgz
+*.class
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+target/
+*.out
+*.exe

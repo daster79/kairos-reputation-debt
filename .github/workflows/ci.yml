@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Kairos Rails Contributors
+
+name: kairos-reputation-debt CI (7-Language Conformance & npm Typecheck)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-linux:
+    name: Verify 7/7 Languages & Root npm Tarball (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up OpenJDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Go 1.24
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ensure Rust stable and GCC/G++ toolchains
+        run: |
+          set -euo pipefail
+          if ! command -v gcc >/dev/null 2>&1 || ! command -v g++ >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y build-essential
+          fi
+          if command -v rustup >/dev/null 2>&1; then
+            rustup toolchain install stable --profile minimal --no-self-update
+            rustup default stable
+          fi
+          java -version
+          node --version
+          go version
+          python3 --version
+          rustc --version
+          cc --version
+          c++ --version
+
+      - name: Run full 7-language conformance & MIT hygiene verification
+        run: bash scripts/verify_all.sh
+
+      - name: Verify packed root npm tarball + strict TypeScript declarations
+        run: |
+          set -euo pipefail
+          STAGE="$(mktemp -d)"
+          trap 'rm -rf "$STAGE"' EXIT
+          npm pack --pack-destination "$STAGE"
+          cd "$STAGE"
+          npm init -y >/dev/null
+          npm pkg set type=module
+          npm install --no-audit --no-fund ./kairos-reputation-debt-*.tgz typescript @types/node
+          cat <<'EOF' > check.ts
+          import {
+            BPS_DENOMINATOR,
+            INT64_MAX,
+            MAX_ID_UTF8_BYTES,
+            MAX_RESOLVED_JOBS,
+            ReputationDebtLedger,
+            computeAuditRateBps,
+            createDefaultReputationDebtLedger,
+            isE1DispatchEligible,
+            type JobResolution,
+            type PeerDebtState,
+          } from "kairos-reputation-debt";
+
+          const ledger: ReputationDebtLedger = createDefaultReputationDebtLedger();
+          const slash: JobResolution = ledger.resolveAuditedJob("job-ci-1", "peer-gamma-03", true, 20);
+          const peer: PeerDebtState | undefined = ledger.getPeer("peer-gamma-03");
+          if (
+            !peer ||
+            BPS_DENOMINATOR !== 10_000 ||
+            MAX_RESOLVED_JOBS !== 65_536 ||
+            MAX_ID_UTF8_BYTES !== 128 ||
+            INT64_MAX !== 9223372036854775807n ||
+            slash.repBurned !== 20 ||
+            slash.debtAdded !== 100 ||
+            slash.newAuditRateBps !== 10_000 ||
+            slash.e1EligibleAfter !== false ||
+            computeAuditRateBps(peer) !== 10_000 ||
+            isE1DispatchEligible(peer) !== false
+          ) {
+            throw new Error("kairos-reputation-debt TypeScript smoke check mismatch");
+          }
+          for (let i = 1; i <= 10; i++) {
+            ledger.resolveAuditedJob(`job-ci-clean-${i}`, "peer-gamma-03", false, 20 + i);
+          }
+          const p10 = ledger.getPeer("peer-gamma-03")!;
+          if (!p10.graduated || p10.reputationDebt !== 0 || p10.reputation !== 0 || p10.currentAuditRateBps !== 10_000 || !p10.e1DispatchEligible) {
+            throw new Error("zero-reputation trap guard mismatch");
+          }
+          const c11 = ledger.resolveAuditedJob("job-ci-clean-11", "peer-gamma-03", false, 31);
+          if (c11.repGained !== 10 || c11.newAuditRateBps !== 800) {
+            throw new Error("11th clean recovery mismatch");
+          }
+          EOF
+          npx tsc --strict --noEmit --target ES2022 --module NodeNext --moduleResolution NodeNext --types node check.ts
+          node check.ts

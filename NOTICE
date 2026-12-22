@@ -1,0 +1,12 @@
+kairos-reputation-debt — Persistent Non-Resettable Reputation Debt Ledger
+Copyright (c) 2026 Kairos Rails Contributors
+
+All source code, conformance engines, test vectors, whitepaper, and
+documentation in this repository are clean-room open-source software
+licensed under the MIT License (SPDX-License-Identifier: MIT).
+See the LICENSE file in the repository root for full terms.
+
+Dependency Statement:
+- All 7 language implementations (JavaScript/ESM + TypeScript declarations,
+  Java 21, ISO C11, C++20, Go, Rust, and Python 3) have zero external runtime
+  dependencies and rely exclusively on each language's standard library.

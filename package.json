@@ -1,0 +1,51 @@
+{
+  "name": "kairos-reputation-debt",
+  "version": "1.0.0",
+  "description": "Persistent Non-Resettable Reputation Debt Ledger — eliminates R_min=0 zero-floor resets with debt-first retirement, 10,000 bps mandatory auditing, E1 dispatch banning, 64-bit saturating arithmetic, and 65,536-entry FIFO replay protection.",
+  "license": "MIT",
+  "author": "Kairos Rails Contributors",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src/index.mjs",
+    "src/index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daster79/kairos-reputation-debt.git"
+  },
+  "homepage": "https://github.com/daster79/kairos-reputation-debt#readme",
+  "bugs": {
+    "url": "https://github.com/daster79/kairos-reputation-debt/issues"
+  },
+  "keywords": [
+    "kairos",
+    "reputation-debt",
+    "reputation",
+    "economic-security",
+    "slashing",
+    "sybil-resistance",
+    "adaptive-auditing",
+    "distributed-systems",
+    "deterministic",
+    "zero-dependency"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "conformance": "node test/emit_conformance.mjs",
+    "prepublishOnly": "npm test"
+  }
+}
